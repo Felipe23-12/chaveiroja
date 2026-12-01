@@ -28,7 +28,7 @@ import { isGuestWebEntry, isNativeAppEnvironment } from '@/lib/guestEntry.js';
 
 // Páginas carregadas sob demanda — reduz o tempo de inicialização em
 // conexões móveis lentas (WebView), pois só o código da rota atual é baixado.
-const Home = lazyPage(() => import('@/pages/Home'));
+import Home from '@/pages/Home';
 const GuestRequest = lazyPage(() => import('@/pages/GuestRequest'));
 const Mfa = lazyPage(() => import('@/pages/Mfa'));
 const History = lazyPage(() => import('@/pages/History'));
