@@ -8,6 +8,7 @@ import { fetchMyLocksmith, fetchLocksmithFinancials, mergeLocksmithFinancials, p
 import prepareLocksmithProfile from '@/lib/locksmithOnboarding';
 import { Wrench, Bell, Check, X, Loader2, MapPin, WifiOff, CheckCircle2, ArrowLeft, MessageCircle } from "lucide-react";
 import LocksmithAvailabilityCard from '@/components/locksmith/LocksmithAvailabilityCard';
+import ApprovalNotice from '@/components/locksmith/ApprovalNotice';
 import { Button } from "@/components/ui/button";
 import { usePullToRefresh, PullToRefreshIndicator } from "@/components/ui/PullToRefresh";
 import LightMap from "@/components/map/LightMap";
@@ -854,6 +855,7 @@ export default function PainelChaveiro() {
   return (
     <div className={`max-w-2xl mx-auto px-4 py-6 md:py-10 ${pendingCount > 0 && canReceiveAppCalls ? "pt-14 md:pt-14" : ""}`}>
       <PullToRefreshIndicator pull={pull} refreshing={refreshing} />
+      <ApprovalNotice user={user} />
       {/* Banner fixo piscante no topo quando há solicitações pendentes */}
       {pendingCount > 0 && canReceiveAppCalls && (
         <div className="fixed top-0 left-0 right-0 z-50 bg-destructive text-destructive-foreground text-center py-2 pt-safe text-sm font-bold animate-alert-blink shadow-lg md:left-64">

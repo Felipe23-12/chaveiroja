@@ -1,0 +1,74 @@
+{
+  "name": "Aviso de cadastro de chaveiro aprovado",
+  "description": "Avisa individualmente o chaveiro quando a administra\u00e7\u00e3o aprova o cadastro.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "VerifiedCpf",
+      "events": [
+        "update"
+      ]
+    },
+    "condition": "${ .trigger.data.review_status == \"approved\" and .trigger.data.ownership_verified == true and .trigger.old_data.review_status != \"approved\" }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "aviso_cadastro_chaveiro_aprovado",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "avisar_chaveiro": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "notifyLocksmithApproval",
+            "args": {
+              "id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "conferir_destinatario",
+          "x-base44": {
+            "title": "Notificar o chaveiro por push"
+          }
+        }
+      },
+      {
+        "conferir_destinatario": {
+          "switch": [
+            {
+              "when": "${ .avisar_chaveiro.eligible == true and (.avisar_chaveiro.email // \"\") != \"\" }",
+              "then": "enviar_email",
+              "x-base44": {
+                "title": "Chaveiro aprovado com e-mail"
+              }
+            },
+            {
+              "when": "${ true }",
+              "then": "end"
+            }
+          ],
+          "x-base44": {
+            "title": "Conferir destinat\u00e1rio"
+          }
+        }
+      },
+      {
+        "enviar_email": {
+          "call": "send_email",
+          "with": {
+            "template_name": "CadastroChaveiroAprovado",
+            "category": "transactional",
+            "to": "${ .avisar_chaveiro.email }",
+            "description": "Confirma a aprova\u00e7\u00e3o e oferece acesso ao painel do chaveiro."
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Enviar e-mail de confirma\u00e7\u00e3o"
+          }
+        }
+      }
+    ]
+  }
+}
