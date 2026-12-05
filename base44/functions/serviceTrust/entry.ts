@@ -1,4 +1,5 @@
 import { acceptedTravelPatch } from '../../shared/acceptedTravel.ts';
+import { observeDeparture, cancelIfStillAtOrigin } from '../../shared/departureCancellation.ts';
 import { createServiceRequest } from '../../shared/createServiceRequest.ts';
 import { filterAppReadyLocksmiths, activePaymentAccount } from '../../shared/locksmithAppReadiness.ts';
 import { requestClientId, clientRequestsQuery } from '../../shared/serviceRequestOwner.ts';
@@ -168,7 +169,7 @@ export default async function(req) {
       if (!['accepted', 'on_the_way'].includes(request.status)) return Response.json({ error: 'Atendimento não está em andamento' }, { status: 409 });
       const data = body.data || {};
       const update = {};
-      if (data.status === 'on_the_way') update.status = 'on_the_way';
+      if (data.status === 'on_the_way' && request.status === 'accepted') update.status = 'on_the_way';
       if (Number.isFinite(Number(data.locksmith_lat)) && Number.isFinite(Number(data.locksmith_lng))) {
         update.locksmith_lat = Number(data.locksmith_lat);
         update.locksmith_lng = Number(data.locksmith_lng);
@@ -190,7 +191,15 @@ export default async function(req) {
         update.locksmith_confirmed = true;
       }
       if (!Object.keys(update).length) return Response.json({ error: 'Atualização inválida' }, { status: 400 });
-      const updated = await base44.asServiceRole.entities.ServiceRequest.update(request.id, update);
+      const entities = base44.asServiceRole.entities;
+      const signal = request.locksmith_user_id === user.id && !data.start_photos && !data.end_photos && data.status !== 'completed'
+        ? observeDeparture(request, data) : null;
+      if (signal) {
+        const cancelled = await cancelIfStillAtOrigin(entities.ServiceRequest, entities.ChatMessage, request, signal);
+        if (cancelled) return Response.json({ request: cancelled });
+        update.departure_observation = signal.observation;
+      }
+      const updated = await entities.ServiceRequest.update(request.id, update);
       return Response.json({ request: updated });
     }
 
@@ -418,6 +427,7 @@ export default async function(req) {
       const hasCurrentLocation = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
       const updated = await base44.asServiceRole.entities.ServiceRequest.update(queued[0].id, {
         status: 'on_the_way',
+        departure_clock_at: new Date().toISOString(),
         locksmith_lat: hasCurrentLocation ? lat : locksmith.lat,
         locksmith_lng: hasCurrentLocation ? lng : locksmith.lng,
       });

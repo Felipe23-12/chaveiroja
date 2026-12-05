@@ -445,7 +445,7 @@ export default function PainelChaveiro() {
   // atualizando o ServiceRequest em tempo real — o cliente acompanha o
   // deslocamento ao vivo, mesmo que o chaveiro navegue com Waze/Maps.
   useEffect(() => {
-    if (!active || active.status === "completed" || !navigator.geolocation) return;
+    if (!active || !["accepted", "on_the_way"].includes(active.status) || !navigator.geolocation) return;
     const dest = { lat: active.customer_lat, lng: active.customer_lng };
     // Throttle: o GPS pode disparar várias vezes por segundo; gravar a cada fix
     // satura o banco e estoura o limite de taxa da plataforma. Só gravamos
@@ -457,16 +457,15 @@ export default function PainelChaveiro() {
     let arrivedFlag = false;
     let saving = false;
     let mounted = true;
-    const watchId = navigator.geolocation.watchPosition(
-      async (pos) => {
-        if (arrivedFlag) return;
+    const onPosition = async (pos) => {
+        if (!mounted || arrivedFlag) return;
         const newLat = pos.coords.latitude;
         const newLng = pos.coords.longitude;
         const moved = haversineKm({ lat: lastLat, lng: lastLng }, { lat: newLat, lng: newLng });
         const now = Date.now();
         const dist = haversineKm({ lat: newLat, lng: newLng }, dest);
         const firstFix = lastTime === 0;
-        const shouldUpdate = firstFix || (moved > 0.02 && now - lastTime > 5000) || (dist < ARRIVAL_RADIUS_KM && !arrivedFlag);
+        const shouldUpdate = firstFix || (moved > 0.02 && now - lastTime > 5000) || dist < ARRIVAL_RADIUS_KM || (now - lastTime >= 55000 && !active.departure_observation?.protected && !active.locksmith_arrived);
         if (!shouldUpdate || saving) return;
         saving = true;
         try {
@@ -474,10 +473,20 @@ export default function PainelChaveiro() {
             ...(active.status === "accepted" ? { status: "on_the_way" } : {}),
             locksmith_lat: newLat,
             locksmith_lng: newLng,
+            gps_observed_ms: pos.timestamp,
+            gps_accuracy_m: pos.coords.accuracy,
           });
           lastLat = newLat;
           lastLng = newLng;
           lastTime = now;
+          if (updated?.status === 'cancelled') {
+            arrivedFlag = true;
+            if (mounted) {
+              setActive((current) => current?.id === active.id ? null : current);
+              toast({ title: 'Chamado encerrado', description: updated.cancellation_reason });
+            }
+            return;
+          }
           if (mounted) setActive((current) => current?.id === active.id ? { ...current, ...updated } : current);
         } catch (error) {
           console.warn("Falha ao atualizar posição do chaveiro", error);
@@ -495,12 +504,18 @@ export default function PainelChaveiro() {
           arrivedFlag = true;
           setArrived(true);
         }
-      },
-      () => {},
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
-    );
-    return () => { mounted = false; navigator.geolocation.clearWatch(watchId); };
-  }, [active?.id, active?.status]);
+    };
+    const options = { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 };
+    const watchId = navigator.geolocation.watchPosition(onPosition, () => {}, options);
+    // Watches may not emit when the device is stationary; request a fresh fix, not a cached position.
+    const probe = !active.departure_observation?.protected && !active.locksmith_arrived
+      ? setInterval(() => {
+        if (!arrivedFlag && !saving && Date.now() - lastTime >= 55000 && document.visibilityState === 'visible') {
+          navigator.geolocation.getCurrentPosition(onPosition, () => {}, { ...options, maximumAge: 0 });
+        }
+      }, 60000) : null;
+    return () => { mounted = false; clearInterval(probe); navigator.geolocation.clearWatch(watchId); };
+  }, [active?.id, active?.status, active?.departure_observation?.protected, active?.locksmith_arrived]);
 
   const toggleOnline = async () => {
     if (!me || onlineTogglePending.current) return;

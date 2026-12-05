@@ -399,6 +399,32 @@
       "type": "number",
       "default": 0,
       "description": "15 minutos extras para emerg\u00eancia aceita por profissional al\u00e9m de 10 km na solicita\u00e7\u00e3o."
+    },
+    "departure_clock_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "In\u00edcio do prazo quando o atendimento deixa a fila."
+    },
+    "departure_observation": {
+      "type": "object",
+      "description": "Evid\u00eancia de GPS ap\u00f3s o aceite, validada pelo servidor.",
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "first_ms": {
+          "type": "number"
+        },
+        "last_ms": {
+          "type": "number"
+        },
+        "protected": {
+          "type": "boolean"
+        }
+      }
     }
   },
   "required": [

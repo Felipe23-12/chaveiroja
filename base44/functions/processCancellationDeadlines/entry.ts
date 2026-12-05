@@ -1,7 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.46';
 import { verifyInternalCall } from '../../shared/internalCall.ts';
 import { verifiedCpf } from '../../shared/verifiedCpf.ts';
-import { penalizeLocksmithCancellation, recordClientCancellation, clientCancellationQuote } from '../../shared/cancellationRules.ts';
 
 export default async function(req) {
   try {
@@ -17,19 +16,9 @@ export default async function(req) {
     const processed = [];
     for (const item of due) {
       const request = await base44.asServiceRole.entities.ServiceRequest.get(item.request_id).catch(() => null);
-      if (item.status === 'waiting_address') {
-        if (request) {
-          const cancelled = await base44.asServiceRole.entities.ServiceRequest.update(request.id, { status: 'cancelled', cancelled_by: 'chaveiro', cancellation_reason: 'Endereço incorreto; chaveiro aguardou 6 minutos' });
-          await penalizeLocksmithCancellation(base44, cancelled);
-        }
-        await base44.asServiceRole.entities.ServiceCancellationCase.update(item.id, { status: 'cancelled', resolved_at: new Date().toISOString() });
-      } else if (item.status === 'waiting_client') {
-        if (request && !['completed', 'cancelled'].includes(request.status)) {
-          const amount = await clientCancellationQuote(base44, request);
-          const cancelled = await base44.asServiceRole.entities.ServiceRequest.update(request.id, { status: 'cancelled', cancelled_by: 'cliente', cancellation_fee: amount.fee, cancellation_locksmith_amount: amount.locksmithAmount, cancellation_app_fee: amount.appFee, ...(amount.fee > 0 ? { payment_status: 'pending' } : {}), cancellation_reason: 'Cliente não respondeu à confirmação de cancelamento' });
-          await recordClientCancellation(base44, cancelled);
-        }
-        await base44.asServiceRole.entities.ServiceCancellationCase.update(item.id, { status: 'cancelled', resolved_at: new Date().toISOString() });
+      if (['waiting_address', 'waiting_client'].includes(item.status)) {
+        // O prazo da confirmação encerra apenas a verificação, não o atendimento.
+        await base44.asServiceRole.entities.ServiceCancellationCase.update(item.id, { status: 'resolved', resolved_at: new Date().toISOString() });
       } else if (item.status === 'threat_suspended') {
         const scores = await base44.asServiceRole.entities.LocksmithScore.filter({ locksmith_id: item.locksmith_id });
         if (scores[0]) await base44.asServiceRole.entities.LocksmithScore.update(scores[0].id, { suspended_until: new Date().toISOString() });

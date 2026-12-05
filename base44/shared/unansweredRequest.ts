@@ -13,7 +13,7 @@ export async function expireUnansweredRequest(base44, requestId, dryRun = false)
   const request = await entity.get(requestId);
   if (!request) return { skipped: true, reason: 'not_found' };
   // A retry completes publication if the atomic close succeeded earlier.
-  if (request.status === 'cancelled' && request.cancelled_by === 'sistema' && !request.cancellation_reason && !isAppleReviewRequest(request)) {
+  if (request.status === 'cancelled' && request.cancelled_by === 'sistema' && !request.accepted_at && !request.cancellation_reason && !isAppleReviewRequest(request)) {
     if (!dryRun) await entity.update(requestId, { cancellation_reason: UNANSWERED_REQUEST_REASON });
     return { expired: true, dry_run: dryRun };
   }
