@@ -1,7 +1,7 @@
 import { isNativeIOS } from './nativeAuthEnvironment';
 
 export function isNativeAppEnvironment() {
-  return isNativeIOS() || Boolean(window.Capacitor?.isNativePlatform?.() || window.ReactNativeWebView || window.gonative || window.median) || /; wv\b|gonative|median/i.test(navigator.userAgent);
+  return ['ios', 'android'].includes(window.base44App?.platform) || isNativeIOS() || Boolean(window.Capacitor?.isNativePlatform?.() || window.ReactNativeWebView || window.gonative || window.median) || /; wv\b|gonative|median/i.test(navigator.userAgent);
 }
 
 // Keep the campaign's existing URL useful without intercepting explicit sign-in
